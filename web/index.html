@@ -1,0 +1,215 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#0f1115" />
+  <title>DoomBox — TouchTunes Hi-Fi Jukebox</title>
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Top Bar -->
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-dial" aria-hidden="true"><span>DB</span></div>
+        <div>
+          <h1 id="jukebox-title">DoomBox Hi-Fi Jukebox</h1>
+          <p id="library-subtitle" class="muted">Loading lossless library…</p>
+        </div>
+      </div>
+
+      <div class="topbar-actions">
+        <span id="turn-rule-pill" class="pill copper-pill">2 songs / turn</span>
+        <span id="demo-pill" class="pill warn-pill" hidden>DEMO</span>
+        <button id="host-open-btn" type="button" class="btn btn-secondary">
+          Host Controls <span id="req-badge" class="badge-dot" hidden>0</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- Hero Now Playing + Wi-Fi QR Kiosk Stage -->
+    <section class="hero-grid">
+      <div class="panel now-playing-card">
+        <div id="np-art-wrap" class="np-art">
+          <div id="np-art-fallback" class="np-vinyl">DB</div>
+          <img id="np-art-img" alt="" hidden />
+        </div>
+        <div class="np-body">
+          <div class="np-top-row">
+            <span id="np-status-pill" class="pill ok-pill">READY</span>
+            <span id="np-quality-pill" class="pill mono" hidden>HI-RES</span>
+            <span id="np-turn-pill" class="pill copper-pill" hidden>Turn 1/2</span>
+          </div>
+          <h2 id="np-title" class="np-title">Queue a song to start the jukebox</h2>
+          <p id="np-artist" class="np-artist">Pick any track below — fair round-robin turns apply automatically</p>
+          <div class="progress-wrap">
+            <div class="progress-track">
+              <div id="np-progress-fill" class="progress-fill" style="width: 0%"></div>
+            </div>
+            <div class="progress-times mono">
+              <span id="np-elapsed">0:00</span>
+              <span id="np-duration">0:00</span>
+            </div>
+          </div>
+          <div id="host-quick-transport" class="quick-transport" hidden>
+            <button id="quick-pause-btn" type="button" class="btn btn-secondary btn-xs">Pause</button>
+            <button id="quick-skip-btn" type="button" class="btn btn-primary btn-xs">Skip Track ⏭</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="panel qr-card">
+        <div id="qr-container" class="qr-box" aria-label="Wi-Fi Jukebox QR code"></div>
+        <div class="qr-meta">
+          <div class="qr-heading">Scan on Wi-Fi to Queue</div>
+          <p class="muted">No Bluetooth swap needed — request straight from your phone.</p>
+          <div id="kiosk-url-text" class="mono url-chip">http://127.0.0.1:8770</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Guest Identity & Search Bar -->
+    <section class="panel search-panel">
+      <div class="search-row">
+        <div class="name-field">
+          <label for="guest-name-input" class="field-label">Your Name (for Turns)</label>
+          <input id="guest-name-input" type="text" maxlength="28" placeholder="e.g. Sarah" />
+        </div>
+        <div class="query-field">
+          <label for="search-input" class="field-label">Search Library (Song, Artist, or Album)</label>
+          <div class="search-input-wrap">
+            <input id="search-input" type="search" placeholder="Type artist or song title…" autocomplete="off" />
+            <button id="clear-search-btn" type="button" class="btn btn-subtle btn-xs" hidden>Clear</button>
+          </div>
+        </div>
+      </div>
+      <div id="artist-chips" class="artist-chips"></div>
+    </section>
+
+    <!-- Main TouchTunes Floor: Library Catalog + Fair Round-Robin Queue -->
+    <main class="floor-grid">
+      <section class="panel catalog-panel">
+        <div class="panel-header">
+          <div>
+            <h2>Library Catalog</h2>
+            <p id="catalog-count" class="muted">0 tracks shown</p>
+          </div>
+          <span id="frozen-banner" class="pill danger-pill" hidden>Guest Queue Paused by Host</span>
+        </div>
+
+        <div id="track-list" class="track-list"></div>
+
+        <!-- Missing Track Request Card -->
+        <div id="missing-card" class="missing-card" hidden>
+          <div>
+            <div class="missing-title">Don't see "<span id="missing-query-label"></span>" yet?</div>
+            <p class="muted">Ping the Host so it's in the library by your next turn—and pick another track while you wait!</p>
+          </div>
+          <button id="request-missing-btn" type="button" class="btn btn-primary">
+            Request Song for Next Round
+          </button>
+        </div>
+      </section>
+
+      <aside class="panel queue-panel">
+        <div class="panel-header">
+          <div>
+            <h2>Up Next · Turn Hierarchy</h2>
+            <p id="turn-summary" class="muted">Fair round-robin order</p>
+          </div>
+        </div>
+
+        <div id="participants-strip" class="participants-strip"></div>
+        <div id="queue-list" class="queue-list"></div>
+
+        <details class="history-details">
+          <summary>Recently Played</summary>
+          <ul id="history-list" class="history-list"></ul>
+        </details>
+      </aside>
+    </main>
+  </div>
+
+  <!-- Host PIN & Latverian Control Drawer -->
+  <dialog id="host-dialog" class="host-dialog">
+    <div class="dialog-header">
+      <h2>Host Controls</h2>
+      <button id="host-close-btn" type="button" class="btn btn-subtle btn-xs">Close ✕</button>
+    </div>
+
+    <!-- PIN Unlock Form -->
+    <form id="host-login-form" class="dialog-body">
+      <p class="muted">Enter Host PIN to unlock Skip, Veto, Doom Priority, Turn Rules &amp; Missing Song Requests.</p>
+      <div class="pin-row">
+        <input id="host-pin-input" type="password" inputmode="numeric" placeholder="Host PIN" required />
+        <button type="submit" class="btn btn-primary">Unlock</button>
+      </div>
+      <p id="host-login-err" class="err-text" hidden></p>
+    </form>
+
+    <!-- Unlocked Host Panel -->
+    <div id="host-controls-body" class="dialog-body" hidden>
+      <div class="host-transport-row">
+        <button id="host-pause-btn" type="button" class="btn btn-secondary">Pause / Resume</button>
+        <button id="host-skip-btn" type="button" class="btn btn-primary">Skip Track ⏭</button>
+        <button id="host-rescan-btn" type="button" class="btn btn-subtle">Rescan Library</button>
+        <button id="host-clear-btn" type="button" class="btn btn-danger-outline">Clear Guests</button>
+      </div>
+
+      <div class="host-vol-row">
+        <label for="host-vol-slider" class="field-label">Player Volume</label>
+        <input id="host-vol-slider" type="range" min="0" max="100" value="85" />
+        <span id="host-vol-val" class="mono">85%</span>
+      </div>
+
+      <div class="host-rules-grid">
+        <div>
+          <label for="rule-spt" class="field-label">Songs per Turn</label>
+          <select id="rule-spt">
+            <option value="1">1 song / turn</option>
+            <option value="2">2 songs / turn</option>
+            <option value="3">3 songs / turn</option>
+            <option value="4">4 songs / turn</option>
+            <option value="5">5 songs / turn</option>
+          </select>
+        </div>
+        <div>
+          <label for="rule-maxlen" class="field-label">Max Guest Song (min)</label>
+          <input id="rule-maxlen" type="number" min="0" max="60" value="12" />
+        </div>
+      </div>
+
+      <div class="host-toggles">
+        <label class="check-row"><input id="rule-frozen" type="checkbox" /> <span>Freeze Guest Requests</span></label>
+        <label class="check-row"><input id="rule-dups" type="checkbox" /> <span>Block Duplicate Songs</span></label>
+        <label class="check-row"><input id="rule-autoq" type="checkbox" /> <span>Auto-Queue Fulfilled Missing Requests</span></label>
+      </div>
+
+      <div class="host-dir-row">
+        <label for="rule-music-dir" class="field-label">Music Library Folder</label>
+        <div class="pin-row">
+          <input id="rule-music-dir" type="text" />
+          <button id="rule-save-btn" type="button" class="btn btn-primary btn-xs">Save</button>
+        </div>
+      </div>
+
+      <hr class="divider" />
+
+      <div class="missing-inbox-head">
+        <h3>Missing Song Requests Inbox</h3>
+        <button id="demo-drop-btn" type="button" class="btn btn-subtle btn-xs" hidden>Simulate Drop New FLAC</button>
+      </div>
+      <div id="missing-inbox-list" class="missing-inbox-list"></div>
+
+      <div class="dialog-footer">
+        <button id="host-logout-btn" type="button" class="btn btn-subtle btn-xs">Lock Host Controls</button>
+      </div>
+    </div>
+  </dialog>
+
+  <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+  <script src="/qrcode.js"></script>
+  <script src="/jukebox.js"></script>
+</body>
+</html>
