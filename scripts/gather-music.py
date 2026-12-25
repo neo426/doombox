@@ -39,6 +39,7 @@ if str(ROOT) not in sys.path:
 
 AUDIO_EXTENSIONS = {
     ".flac", ".wav", ".aiff", ".aif", ".alac", ".m4a", ".mp3", ".ogg", ".opus", ".wv", ".aac",
+    ".dsf", ".dff", ".ape", ".wma",
 }
 
 SKIP_DIR_NAMES = {
@@ -288,6 +289,14 @@ def main() -> int:
 
     sample = res["applied"] if args.apply else res["planned"]
     if sample:
+        by_folder: dict[str, int] = {}
+        for item in sample:
+            parent = str(Path(item["src"]).parent)
+            by_folder[parent] = by_folder.get(parent, 0) + 1
+        print("\nFolders containing loose music (top 15):")
+        for folder, cnt in sorted(by_folder.items(), key=lambda kv: (-kv[1], kv[0]))[:15]:
+            print(f"  {cnt:>4} track(s)  {folder}")
+
         print("\nTracks (showing up to 25):")
         for item in sample[:25]:
             print(f"  {Path(item['src'])}  -->  {item['dest']}")
