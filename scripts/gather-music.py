@@ -48,6 +48,8 @@ SKIP_DIR_NAMES = {
     "__pycache__", "snap", "flatpak", "Trash", ".Trash", "build", "dist",
     "Android", "go", "cargo", ".cargo", ".rustup", ".npm", ".pyenv", ".conda",
     "miniconda3", "anaconda3", "bt-bouncer", "doombox",
+    "Takeout", "Gemini_Takeout", "My Activity", "Gemini Apps",
+    "Voice Recorder", "Call Recordings", "WhatsApp Voice Notes",
 }
 
 
@@ -113,9 +115,11 @@ def gather_music(
     mode: str = "dry-run",  # "dry-run" | "copy" | "move"
     organize: bool = False,
     include_hidden: bool = False,
+    exclude_patterns: list[str] | None = None,
 ) -> dict:
     dest_resolved = dest_dir.resolve()
     min_bytes = max(0, min_kb) * 1024
+    extra_excludes = [p.strip().lower() for p in (exclude_patterns or []) if p.strip()]
 
     # 1. Index existing files already in dest_dir so we never create duplicates
     existing_hashes: set[str] = set()
@@ -151,10 +155,12 @@ def gather_music(
             for d in dirs:
                 if not include_hidden and d.startswith("."):
                     continue
-                if d in SKIP_DIR_NAMES:
+                if d in SKIP_DIR_NAMES or "takeout" in d.lower():
                     continue
                 cand_dir = (cur / d).resolve()
                 if cand_dir == dest_resolved:
+                    continue
+                if extra_excludes and any(pat in str(cand_dir).lower() for pat in extra_excludes):
                     continue
                 filtered_dirs.append(d)
             dirs[:] = filtered_dirs
@@ -261,6 +267,12 @@ def main() -> int:
         help="Folder(s) to scan (repeatable; default: your entire home directory ~ excluding system/cache folders)",
     )
     parser.add_argument("--dest", default=str(Path.home() / "Music"), help="Destination music library (default: ~/Music)")
+    parser.add_argument(
+        "--exclude",
+        action="append",
+        default=[],
+        help="Skip any folder path containing this text (repeatable, e.g. --exclude Backup)",
+    )
     parser.add_argument("--min-kb", type=int, default=500, help="Skip audio files smaller than this KB size (default: 500)")
     parser.add_argument("--apply", action="store_true", help="Actually copy or move files (without this, runs as safe dry-run)")
     group = parser.add_mutually_exclusive_group()
@@ -276,7 +288,14 @@ def main() -> int:
         mode = "move" if args.move else "copy"
 
     print(f"Scanning {', '.join(str(r.expanduser()) for r in roots)} -> {dest} [{mode.upper()}]...")
-    res = gather_music(roots, dest, min_kb=args.min_kb, mode=mode, organize=args.organize)
+    res = gather_music(
+        roots,
+        dest,
+        min_kb=args.min_kb,
+        mode=mode,
+        organize=args.organize,
+        exclude_patterns=args.exclude,
+    )
 
     print("\n=== Loose Music Gather Summary ===")
     print(f"  Already in {res['dest_dir']}: {res['existing_in_dest']} track(s)")
