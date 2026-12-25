@@ -69,22 +69,29 @@ def safe_folder_name(name: str, fallback: str) -> str:
     return (clean[:80] or fallback)
 
 
+def _primary_folder_artist(raw_artist: str) -> str:
+    """Keep multi-feature albums together in one Artist folder (e.g. '2Pac, Snoop Dogg' -> '2Pac')."""
+    txt = (raw_artist or "").strip()
+    txt = re.split(r"\s*(?:,|;|\bfeat\.?\b|\bft\.?\b|\bfeaturing\b)\s*", txt, maxsplit=1, flags=re.IGNORECASE)[0]
+    return safe_folder_name(txt, "Unknown Artist")
+
+
 def read_artist_album(path: Path) -> tuple[str, str]:
     """Best-effort Artist/Album tag reader using project's pure-Python metadata parser."""
     try:
         from bouncer.jukebox import inspect_track_file
         t = inspect_track_file(path)
-        return safe_folder_name(t.artist, "Unknown Artist"), safe_folder_name(t.album, "Singles")
+        return _primary_folder_artist(t.artist), safe_folder_name(t.album, "Singles")
     except Exception:
         try:
             from doombox.library import inspect_track_file
             t = inspect_track_file(path)
-            return safe_folder_name(t.artist, "Unknown Artist"), safe_folder_name(t.album, "Singles")
+            return _primary_folder_artist(t.artist), safe_folder_name(t.album, "Singles")
         except Exception:
             pass
     stem = path.stem
     if " - " in stem:
-        return safe_folder_name(stem.split(" - ", 1)[0], "Unknown Artist"), "Singles"
+        return _primary_folder_artist(stem.split(" - ", 1)[0]), "Singles"
     return "Unknown Artist", "Singles"
 
 
